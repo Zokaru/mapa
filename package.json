@@ -5,5 +5,9 @@
     "main": "src/mapa.js",
     "scripts": {"start":"npx serve ."},
     "author": "Daniel Sánchez (https://www.danielsanchez.xyz)",
-    "license": "GPLv3"
+    "license": "GPLv3",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/Zokaru/mapa"
+    }
 }
