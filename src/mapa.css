@@ -2,18 +2,8 @@
 /* ////////// Variables ////////// */
 
 :root {
-  --color_main: #293974;
-  --color_mainDark: #21273D;
-  --color_mainLight: #8696D3;
-  --color_mainBkg: #27304F;
-  --color_main60: rgba(41, 57, 116, .6);
-  --color_main25: rgba(41, 57, 116, .25);
-  --color_main10: rgba(41, 57, 116, .1);
-
   --color_success: #16774A;
   --color_danger: #a8343f;
-
-  /* Mono */
   --color_text: #0A0A0A;
   --color_textLight: #636363;
   --color_link: #1f5e8b;
@@ -48,6 +38,14 @@
 
 .mapa [hidden] {
     display: none !important
+}
+
+.mapa .p-0 {
+    padding: 0;
+}
+
+.mapa input, .mapa select, .mapa textarea {
+    font: .875rem/1.5rem "Avenir Next", "Segoe UI", system-ui, sans-serif;
 }
 
 /* ////////// Buttons ////////// */
@@ -88,6 +86,10 @@
     background: var(--color_ui_bkg_hover)
 }
 
+.m-btn:active {
+    background: var(--color_bkg)
+}
+
 /* ///// Mode ///// */
 
 .m-btn-mode {
@@ -98,8 +100,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    min-width: calc(2.25rem - 4px);
-    height: calc(2.25rem - 4px);
+    min-width: calc(2.25rem - 6px);
+    height: calc(2.25rem - 6px);
     border-radius: 4px;
 }
 
@@ -127,28 +129,42 @@
     background: var(--color_linkLight)
 }
 
+.m-btn.pri:active {
+    background: var(--color_link)
+}
+
 .mapa :focus-visible {
     outline: 2px solid var(--color_link);
 }
 
 /* ////////// Input ////////// */
 
-.m-search input,
-.m-det input,
-.m-det select,
-.m-det textarea,
-.m-dialog input {
+.m-input {
     width: 100%;
-    padding: 6px 8px;
+    padding: .3125rem .5rem;
     border: 1px solid var(--color_outline);
     border-radius: 6px;
+    line-height: 1.5rem;
+    font-size: .875rem;
     color: var(--color_text);
-    font: inherit;
-    background: var(--color_ui_bkg)
+    background: var(--color_ui_bkg);
+    outline: 0;
+    transition: outline .2s;
 }
 
-.m-det textarea {
+select.m-input {
+    min-height: 2.25rem;
+}
+
+textarea.m-input {
     resize: vertical;
+}
+
+.m-input[type=color] {
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 2px;
 }
 
 /* ////////// Dialogs ////////// */
@@ -157,20 +173,51 @@
     width: min(460px, 92%);
     border: 1px solid var(--color_outline);
     border-radius: 12px;
-    padding: 1rem;
+    padding: 0;
     color: var(--color_text);
     background-color: var(--color_ui_bkg);
 }
 
-.m-dialog .m-heading-1,
-.m-dialog .m-heading-2 {
-    margin: 0 0 .5rem
+.m-dialog::backdrop {
+    background-color: rgba(0, 0, 0, .6);
 }
 
-.m-dialog input[type=color] {
-    width: 2.25rem;
-    padding: 2px;
-    flex: none;
+.m-dialog .m-heading-1,
+.m-dialog .m-heading-2 {
+    margin: 0 0 1rem
+}
+
+.m-dialog-head {
+    position: sticky;
+    top: 0;
+    padding: 1rem 4.25rem 1rem 1rem;
+    border-bottom: 1px solid var(--color_outline);
+    background-color: var(--color_ui_bkg);
+}
+
+.m-dialog .m-dialog-head .m-heading-1 {
+    margin: 0;
+}
+
+.m-dialog-close {
+    position: absolute;
+    top: .825rem;
+    right: 1rem;
+}
+
+.m-dialog-body {
+    padding: 1rem;
+    overflow-y: auto;
+}
+
+.m-content-section:not(:last-of-type) {
+    padding-bottom: 1rem;
+    margin-bottom: 1rem;
+    border-bottom: 2px solid var(--color_outline);
+}
+
+.m-categories-edit .row {
+    padding: .25rem 0;
 }
 
 /* ////////// Map image ////////// */
@@ -474,12 +521,11 @@
 
 /* ////////// Label ////////// */
 
-.m-det label,
-.m-dialog label {
+.m-det label, .m-dialog label {
     display: flex;
     flex-direction: column;
     gap: .25rem;
-    margin: .5rem 0;
+    margin: 0 0 1rem 0;
     color: var(--color_textLight);
     font-size: .75rem;
 }
@@ -490,7 +536,7 @@
     display: flex;
     gap: .75rem;
     align-items: end;
-    margin: 8px 0
+    margin: 0
 }
 
 /* ////////// Chip ////////// */
@@ -535,14 +581,14 @@
 .m-filter {
     position: absolute;
     right: .75rem;
-    top: 52px;
+    top: 3.25rem;
     z-index: 13;
-    min-width: 190px;
+    min-width: 12rem;
     background: var(--color_ui_bkg);
     border: 1px solid var(--color_outline);
     border-radius: 8px;
-    padding: 6px 10px;
-    box-shadow: 0 4px 14px #0003
+    padding: .5rem .75rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .35);
 }
 
 .m-filter label {
@@ -589,6 +635,10 @@
 
 /* ////////// Error ////////// */
 
+.mapa .good {
+    color: var(--color_success)
+}
+
 .mapa .bad {
     color: var(--color_danger)
 }
@@ -599,8 +649,8 @@
     z-index: 20;
     display: grid;
     place-items: center;
-    background: #17242de6;
-    color: #fff;
+    background: var(--color_ui_bkg);
+    color: var(--color_text);
     font-size: 1rem;
     padding: 20px;
     text-align: center
@@ -623,6 +673,7 @@
 
 @media (prefers-color-scheme: dark) {
     :root {
+        --color_success: #60e7a8;
         --color_danger: #ffa0a9;
         --color_text: #ffffff;
         --color_textLight: #e1e1e1;

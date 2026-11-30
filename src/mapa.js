@@ -70,10 +70,10 @@ class Mapa {
   </div>
   <button class="m-btn m-tab" data-a="side" aria-label="Toggle sidebar">${iconChevron}</button>
   <div class="m-side">
-  <section class="m-search">${iconSearch}<input placeholder="Search locations"><ul class="m-search-results"></ul></section>
+  <section class="m-search">${iconSearch}<input class="m-input" placeholder="Search locations"><ul class="m-search-results"></ul></section>
   <section class="m-det"></section>
   </div>
-  <div class="m-error" hidden></div><dialog class="m-dialog"></dialog>`;
+  <div class="m-error" hidden></div><dialog id="mapa-dialog" class="m-dialog"></dialog>`;
     r.addEventListener('click', e => {
       if (!e.target.closest('.m-filter,[data-a=filter]')) this.q('.m-filter').hidden = true;
       const n = e.target.closest('[data-note]');
@@ -266,17 +266,16 @@ class Mapa {
   renderDet() {
     const d = this.q('.m-det'), l = this.sel; if (!l) { d.innerHTML = ''; return }
     const ed = this.mode === 'edit', u = this.U, cv = v => +(v * u.k).toFixed(3), c = this.cat(l.category);
-    if (!ed) { d.innerHTML = `<h2>${esc(l.name)}</h2><p class="m-det-cat"><span class="chip" style="background:${esc(c?.color || '#677')}"></span>${esc(c?.name || '')} &middot; [${cv(l.x)}, ${cv(l.y)}]</p><div class="m-doc"></div>` }
+    if (!ed) { d.innerHTML = `<h2>${esc(l.name)}</h2><p class="m-det-cat"><span class="chip" style="background:${esc(c?.color || '#677')}"></span>${esc(c?.name || '')} &middot; [${cv(l.x)}, ${cv(l.y)}]</p><div class="m-doc"></div>`; this.doc(); this.render(); }
     else d.innerHTML = `<h2>${this.draft ? 'New location' : 'Edit location'}</h2>
-   <label>Name<input data-f="name" value="${esc(l.name)}"></label>
-   <label>Category<select data-f="category">${this.d.categories.map(k => `<option value="${k.id}"${k.id === l.category ? ' selected' : ''}>${esc(k.name)}</option>`).join('')}</select></label>
-   <div class="row"><label>X (${u.l})<input data-f="x" type="number" step="any" value="${cv(l.x)}"></label><label>Y (${u.l})<input data-f="y" type="number" step="any" value="${cv(l.y)}"></label></div>
-   <label>Icon path<input data-f="icon" value="${esc(l.icon || '')}"></label>
-   <label>Description<textarea data-f="desc" rows="3">${esc(l.desc || '')}</textarea></label>
-   <label>Description file (txt, html, md or [[Note]])<input data-f="desc-path" value="${esc(l['desc-path'] || '')}"></label>
-   <label>Area: one "x, y" point per line<textarea data-f="area" rows="3">${esc((l.area || []).map(p => p.map(cv).join(', ')).join('\n'))}</textarea></label>
-   <div class="row">${this.draft ? '<button data-a="save" class="m-btn pri">Save</button><button data-a="cancelnew" class="m-btn">Cancel</button>' : '<button data-a="del" class="m-btn bad">Delete</button>'}</div><div class="m-doc"></div>`;
-    this.doc(); this.render();
+   <label>Name<input class="m-input" type="text" data-f="name" value="${esc(l.name)}"></label>
+   <label>Category<select class="m-input" data-f="category">${this.d.categories.map(k => `<option value="${k.id}"${k.id === l.category ? ' selected' : ''}>${esc(k.name)}</option>`).join('')}</select></label>
+   <div class="row"><label>X (${u.l})<input class="m-input" data-f="x" type="number" step="any" value="${cv(l.x)}"></label><label>Y (${u.l})<input class="m-input" data-f="y" type="number" step="any" value="${cv(l.y)}"></label></div>
+   <label>Icon path<input type="text" class="m-input" data-f="icon" value="${esc(l.icon || '')}"></label>
+   <label>Description<textarea class="m-input" data-f="desc" rows="3">${esc(l.desc || '')}</textarea></label>
+   <label>Description file (txt, html, md or [[Note]])<input type="text" class="m-input" data-f="desc-path" value="${esc(l['desc-path'] || '')}"></label>
+   <label>Area (one "x, y" point per line)<textarea class="m-input" data-f="area" rows="3">${esc((l.area || []).map(p => p.map(cv).join(', ')).join('\n'))}</textarea></label>
+   <div class="row">${this.draft ? '<button data-a="save" class="m-btn pri">Save</button><button data-a="cancelnew" class="m-btn">Cancel</button>' : '<button data-a="del" class="m-btn bad">Delete</button>'}</div>`;
   }
   async doc() {
     const el = this.q('.m-doc'), l = this.sel; if (!el || !l) return;
@@ -322,11 +321,11 @@ class Mapa {
 
   openSettings() {
     const d = this.d, u = this.U, dl = this.q('.m-dialog'), cv = v => +(v * u.k).toFixed(3);
-    dl.innerHTML = `<h2 class="m-heading-1">Map settings</h2><label>Name<input data-s="name" value="${esc(d.name)}"></label>
-   <div class="row"><label>Width (${u.l})<input data-s="width" type="number" step="any" min="0" value="${cv(d.width)}"></label><label>Height (${u.l})<input data-s="height" type="number" step="any" min="0" value="${cv(this.hk)}"></label></div>
-   <label>Obsidian vault folder<input data-s="obsidian" value="${esc(d.obsidian)}"></label><h3 class="m-heading-2">Categories</h3>
-   ${d.categories.map(c => `<div class="row" data-c="${c.id}"><input type="color" data-k="color" value="${esc(c.color)}"><input data-k="name" value="${esc(c.name)}"><input data-k="icon" placeholder="icon path" value="${esc(c.icon || '')}"><button data-a="delcat" class="m-btn m-btn-square" aria-label="Delete category">${iconClose}</button></div>`).join('')}
-   <div class="row"><button data-a="addcat" class="m-btn">${iconPlus} Add category</button><button data-a="export" class="m-btn">${iconDownload} Download data</button><button data-a="close" class="m-btn pri">${iconClose} Close</button></div>`;
+    dl.innerHTML = `<div class="m-dialog-head"><h2 class="m-heading-1">Map settings</h2><button commandfor="mapa-dialog" command="close" data-a="close" class="m-btn m-btn-square m-dialog-close">${iconClose}</button></div><div class="m-dialog-body"><section class="m-content-section"><h3 class="m-heading-2">General</h3><label>Name<input type="text" class="m-input" data-s="name" value="${esc(d.name)}"></label>
+   <div class="row"><label>Width (${u.l})<input class="m-input" data-s="width" type="number" step="any" min="0" value="${cv(d.width)}"></label><label>Height (${u.l})<input class="m-input" data-s="height" type="number" step="any" min="0" value="${cv(this.hk)}"></label></div>
+   <label>Obsidian vault folder<input type="text" class="m-input" data-s="obsidian" value="${esc(d.obsidian)}"></label></section><section class="m-content-section"><h3 class="m-heading-2">Categories</h3><ul class="m-categories-edit p-0">
+   ${d.categories.map(c => `<li class="row" data-c="${c.id}"><input type="color" class="m-input" data-k="color" title="Color" value="${esc(c.color)}"><input type="text" class="m-input" data-k="name" placeholder="Name" title="Name" value="${esc(c.name)}"><input type="text" class="m-input" data-k="icon" title="Icon path" placeholder="Icon path" value="${esc(c.icon || '')}"><button data-a="delcat" class="m-btn m-btn-square" title="Delete category" aria-label="Delete category">${iconClose}</button></li>`).join('')}</ul>
+   <div class="row"><button data-a="addcat" class="m-btn">${iconPlus} Add category</button></div></section><section class="m-content-section"><h3 class="m-heading-2">Data export</h3><p>Changes are saved to localStorage. Download data in order to commit and safely backup your edits. Saved edits take precedence over data files, so clear localStorage to see file changes.</p><button data-a="export" class="m-btn">${iconDownload} Download data</button></section></div>`;
     if (!dl.open) dl.showModal();
   }
 }
