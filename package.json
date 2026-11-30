@@ -1,0 +1,13 @@
+{
+    "name": "mapa",
+    "version": "0.1.0",
+    "description": "Interactive map editor/viewer",
+    "main": "src/mapa.js",
+    "scripts": {"start":"npx serve ."},
+    "author": "Daniel Sánchez (https://www.danielsanchez.xyz)",
+    "license": "GPLv3",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/Zokaru/mapa"
+    }
+}
