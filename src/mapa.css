@@ -9,25 +9,15 @@
   --color_main60: rgba(41, 57, 116, .6);
   --color_main25: rgba(41, 57, 116, .25);
   --color_main10: rgba(41, 57, 116, .1);
-  /* Secondary */
-  --color_secondary: #25C2E8;
-  --color_secondaryDark: #075366;
-  --color_secondaryLight: #9EECFF;
-  --color_secondary60: rgba(37, 194, 232, .6);
-  --color_secondary25: rgba(37, 194, 232, .25);
-  --color_secondary10: rgba(37, 194, 232, .1);
-  /* Success */
-  --color_success: #16774A;
 
+  --color_success: #16774A;
   --color_danger: #a8343f;
 
   /* Mono */
   --color_text: #0A0A0A;
   --color_textLight: #636363;
   --color_link: #1f5e8b;
-  --color_text60: rgba(10, 10, 10, .6);
-  --color_text25: rgba(10, 10, 10, .25);
-  --color_text10: rgba(10, 10, 10, .1);
+  --color_linkLight: #1f6da6;
   --color_grey: #8A8A8A;
   --color_outline: #E4E4E4;
   --color_bkg: #F9F9F9;
@@ -35,8 +25,6 @@
   --color_label_bkg: rgba(2, 2, 2, .7);
   --color_ui_bkg: #e3e3e3;
   --color_ui_bkg_hover: #c9c9c9;
-  /* Light */
-  --color_light: #ffffff;
 }
 
 /* ////////// Container ////////// */
@@ -87,6 +75,7 @@
 
 .m-btn.m-btn-square {
     justify-content: center;
+    flex-shrink: 0;
     width: 2.25rem;
     height: 2.25rem;
     padding: 0;
@@ -102,6 +91,7 @@
 /* ///// Mode ///// */
 
 .m-btn-mode {
+    gap: .25rem;
     padding: 2px;
 }
 .m-btn-mode .m-btn-mode-edit, .m-btn-mode .m-btn-mode-view {
@@ -130,10 +120,12 @@
 }
 
 .m-btn.pri svg path {
-    fill: var(--color_text);
+    fill: var(--color_bkg);
 }
 
-
+.m-btn.pri:hover {
+    background: var(--color_linkLight)
+}
 
 .mapa :focus-visible {
     outline: 2px solid var(--color_link);
@@ -170,8 +162,8 @@
     background-color: var(--color_ui_bkg);
 }
 
-.m-dialog h3,
-.m-dialog h4 {
+.m-dialog .m-heading-1,
+.m-dialog .m-heading-2 {
     margin: 0 0 .5rem
 }
 
@@ -247,6 +239,7 @@
     left: 14px;
     top: -9px;
     white-space: nowrap;
+    font-size: .75rem;
     font-weight: 600;
     padding: 0 4px;
     border-radius: 4px;
@@ -326,25 +319,26 @@
 
 .m-version {
     font-size: .625rem;
-    font-weight: 600;
-    color: white;
+    font-weight: 400;
+    color: var(--color_label_text);
 }
 
 /* ////////// Scale ////////// */
 
 .m-scale {
     height: 2.25rem;
-    font-weight: 600;
+    padding: .5rem;
+    border-radius: 6px;
+    font-size: .75rem;
+    font-weight: 500;
     color: var(--color_label_text);
     background: var(--color_label_bkg);
-    padding: 4px 8px;
-    border-radius: 6px
 }
 
 .m-scale i {
     display: block;
     height: 6px;
-    border: 2px solid var(--color_label_text);
+    border: 1px solid var(--color_label_text);
     border-top: 0;
     margin-bottom: 2px
 }
@@ -382,7 +376,7 @@
     width: 20rem;
     max-width: calc(100% - 24px);
     background: var(--color_ui_bkg);
-    border: 1px solid var(--color_outline);
+    border-right: 1px solid var(--color_outline);
     border-radius: 0;
     z-index: 11;
     display: flex;
@@ -415,7 +409,7 @@
     fill: var(--color_text);
 }
 
-.m-search ul {
+.m-search-results {
     position: absolute;
     left: 10px;
     right: 10px;
@@ -430,26 +424,29 @@
     empty-cells: hide
 }
 
-.m-search ul:empty {
+.m-search-results:empty {
     display: none
 }
 
-.m-search li {
-    padding: 6px 8px;
-    cursor: pointer;
+.m-search-results li {
+    padding: 0;
+}
+
+.m-search-results .m-btn {
     display: flex;
-    justify-content: space-between
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    padding: .5rem .625rem;
+    border: none;
 }
 
-.m-search li:hover {
-    background: var(--color_ui_bkg_hover)
-}
-
-.m-search small {
+.m-search-results small {
     color: var(--color_textLight)
 }
 
-.m-search .none {
+.m-search-results .none {
+    padding: .5rem .625rem;
     color: var(--color_textLight);
     cursor: default
 }
@@ -513,7 +510,7 @@
 
 .m-doc hr {
     border: 0;
-    border-top: 1px solid #d5dde2;
+    border-top: 1px solid var(--color_outline);
     margin: .75rem 0
 }
 
@@ -571,16 +568,16 @@
 }
 
 .m-maps .m-btn {
-    width: 3rem;
+    width: 2.25rem;
     height: 2.25rem;
     padding: 0;
     overflow: hidden;
-    border: 2px solid #fff;
-    box-shadow: 0 1px 4px #0005
+    border: 2px solid var(--color_outline);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, .35);
 }
 
 .m-maps .m-btn.cur {
-    border-color: #17242d
+    border: 3px solid var(--color_text);
 }
 
 .m-maps .m-btn img {
@@ -630,6 +627,7 @@
         --color_text: #ffffff;
         --color_textLight: #e1e1e1;
         --color_link: #a0d7ff;
+        --color_linkLight: #6fafdd;
         --color_outline: #525252;
         --color_ui_bkg: #242424;
         --color_ui_bkg_hover: #404040;
