@@ -633,6 +633,48 @@ textarea.m-input {
     display: block
 }
 
+/* ////////// Instructions ////////// */
+
+.m-new-pin-instr {
+    position: absolute;
+    top: 2.75rem;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 24rem;
+    padding: .5rem 1rem;
+    border-radius: 6px;
+    text-align: center;
+    font-weight: 500;
+    color: var(--color_label_text);
+    background-color: var(--color_label_bkg);
+    pointer-events: none;
+    transition: transform .2s;
+}
+
+.m-new-pin-instr.hidden {
+    display: none;
+}
+
+.mapa.open .m-new-pin-instr {
+    transform: translateX(calc(10rem - 50%));
+}
+
+/* ////////// Coordinates ////////// */
+
+.m-coords {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    font: .625rem/1.4 ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+
+.mapa.open .m-coords {
+    transform: translateX(calc(10rem - 50%));
+}
+
 /* ////////// Error ////////// */
 
 .mapa .good {

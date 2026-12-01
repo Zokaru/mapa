@@ -68,6 +68,8 @@ class Mapa {
   <div class="m-maps"></div>
   <div class="m-scale"><i></i><span></span></div>
   </div>
+  <div class="m-coords" aria-live="off"></div>
+  <p class="m-new-pin-instr hidden">Click anywhere on the map to place the new marker.</p>
   <button class="m-btn m-tab" data-a="side" aria-label="Toggle sidebar">${iconChevron}</button>
   <div class="m-side">
   <section class="m-search">${iconSearch}<input class="m-input" placeholder="Search locations"><ul class="m-search-results"></ul></section>
@@ -118,16 +120,16 @@ class Mapa {
     const d = this.d;
     switch(a) {
       case 'mode': this.mode = this.mode === 'edit' ? 'view' : 'edit'; this.placing = false; this.draft = null; if (this.sel && !d.locations.includes(this.sel)) this.sel = null; this.syncPins(); this.renderDet(); break;
-      case 'new': this.placing = !this.placing; this.draft = null; this.sel = null; this.syncPins(); this.renderDet(); break;
+      case 'new': this.placing = !this.placing; this.q('.m-new-pin-instr').classList.toggle("hidden"); this.draft = null; this.sel = null; this.syncPins(); this.renderDet(); break;
       case 'settings': this.openSettings(); break;
       case 'in': this.zoomBy(1.5); break;
       case 'out': this.zoomBy(1 / 1.5); break;
-      case 'north': this.v.r = 0; this.render(); break;
+      case 'north': this.v.r = 0; this.v.z = this.clamp(this.v.z); this.render(); break;
       case 'filter': const f = this.q('.m-filter'); f.hidden = !f.hidden; if (!f.hidden) this.buildFilter(); break;
       case 'map': this.mi = +b.dataset.i; this.q('.m-img').src = this.o.maps[this.mi].path; this.mapBtns(); break;
       case 'side': this.root.classList.toggle('open'); break;
       case 'save': const l = this.draft; l.name = l.name.trim() || 'Untitled'; d.locations.push(l); this.draft = null; this.sel = l; this.save(); this.syncPins(); this.renderDet(); break;
-      case 'cancelnew': this.draft = null; this.sel = null; this.placing = true; this.root.classList.remove('open'); this.syncPins(); this.renderDet(); break;
+      case 'cancelnew': this.q('.m-new-pin-instr').classList.remove("hidden"); this.draft = null; this.sel = null; this.placing = true; this.root.classList.remove('open'); this.syncPins(); this.renderDet(); break;
       case 'del': if (confirm(`Delete "${this.sel.name}"?`)) { d.locations = d.locations.filter(l => l !== this.sel); this.sel = null; this.save(); this.syncPins(); this.renderDet(); } break;
       case 'addcat': d.categories.push({ id: uid(), name: 'New category', color: '#888888' }); this.save(); this.openSettings(); break;
       case 'delcat': if (d.categories.length < 2) return; const id = b.closest('[data-c]').dataset.c; d.categories = d.categories.filter(c => c.id !== id); d.locations.forEach(l => { if (l.category === id) l.category = d.categories[0].id }); this.save(); this.syncPins(); this.openSettings(); break;
@@ -176,7 +178,13 @@ class Mapa {
     const s = this.q('.m-stage'), z = Math.min(s.clientWidth / this.d.width, s.clientHeight / this.hk) * .9;
     this.zfit = z; this.v = { x: this.d.width / 2, y: this.hk / 2, z, r: 0 }
   }
-  clamp(z) { return Math.min(this.zfit * 400, Math.max(this.zfit * .3, z)) }
+  /* Min zoom = whole map (at the current rotation) fits the viewport, with extra breathing room. Depends on map size, viewport size and rotation. */
+  minZoom() {
+    this.size(); if (!this.W || !this.H) return this.zfit * .3;
+    const w = this.d.width, h = this.hk, a = this.v.r * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+    return Math.min(this.W / (w * c + h * s), this.H / (w * s + h * c)) * .5
+  }
+  clamp(z) { return Math.min(this.zfit * 400, Math.max(this.minZoom(), z)) }
 
   p2s(x, y) { const { x: cx, y: cy, z, r } = this.v, a = r * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), dx = (x - cx) * z, dy = (y - cy) * z; return [this.W / 2 + dx * c - dy * s, this.H / 2 + dx * s + dy * c] }
   s2p(sx, sy) { const { x: cx, y: cy, z, r } = this.v, a = -r * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), dx = sx - this.W / 2, dy = sy - this.H / 2; return [cx + (dx * c - dy * s) / z, cy + (dx * s + dy * c) / z] }
@@ -191,13 +199,15 @@ class Mapa {
     const ps = [...this.ptr.values()]; if (!ps.length) return;
     if (ps.length > 1) {
       const [A, B] = ps, [a, b] = this.anc;
-      this.v.z = this.clamp(Math.hypot(B.x - A.x, B.y - A.y) / Math.hypot(b[0] - a[0], b[1] - a[1]));
-      this.v.r = (Math.atan2(B.y - A.y, B.x - A.x) - Math.atan2(b[1] - a[1], b[0] - a[0])) * 180 / Math.PI
+      this.v.r = (Math.atan2(B.y - A.y, B.x - A.x) - Math.atan2(b[1] - a[1], b[0] - a[0])) * 180 / Math.PI;
+      this.v.z = this.clamp(Math.hypot(B.x - A.x, B.y - A.y) / Math.hypot(b[0] - a[0], b[1] - a[1]))
     }
     this.pin(this.anc[0], ps[0].x, ps[0].y);
   }
   bind() {
     const s = this.q('.m-stage');
+    s.addEventListener('pointermove', e => { this.mp = this.pt(e); this.coords() });
+    s.addEventListener('pointerleave', () => { this.mp = null; this.coords() });
     s.addEventListener('pointerdown', e => { if (e.button) return; this.size(); this.ptr.set(e.pointerId, this.pt(e)); if (this.ptr.size === 1) this.moved = 0; this.anchor() });
     addEventListener('pointermove', e => {
       const o = this.ptr.get(e.pointerId); if (!o) return; const p = this.pt(e);
@@ -211,7 +221,7 @@ class Mapa {
     addEventListener('pointerup', up); addEventListener('pointercancel', up);
     s.addEventListener('wheel', e => {
       e.preventDefault(); this.size(); const p = this.pt(e), m = this.s2p(p.x, p.y), dy = e.deltaY || e.deltaX;
-      if (e.shiftKey || e.altKey) this.v.r += dy * .2; else this.v.z = this.clamp(this.v.z * Math.exp(-dy * .0015));
+      if (e.shiftKey || e.altKey) { this.v.r += dy * .2; this.v.z = this.clamp(this.v.z) } else this.v.z = this.clamp(this.v.z * Math.exp(-dy * .0015));
       this.pin(m, p.x, p.y); this.render()
     }, { passive: false });
   }
@@ -220,6 +230,7 @@ class Mapa {
     if (pin && !this.placing) this.select(pin.dataset.id);
     else if (this.placing) {
       const m = this.s2p(p.x, p.y).map(n => +n.toFixed(3));
+      this.q('.m-new-pin-instr').classList.add("hidden");
       this.draft = { id: uid(), name: '', category: this.d.categories[0]?.id, x: m[0], y: m[1], desc: '', area: [] };
       this.placing = false; this.sel = this.draft; this.root.classList.add('open'); this.syncPins(); this.renderDet(); this.updateUI()
     }
@@ -232,6 +243,12 @@ class Mapa {
     this.renderDet(); this.render();
   }
 
+  coords() {
+    const el = this.q('.m-coords'); if (!el) return;
+    if (!this.mp || !this.iw) { el.textContent = ''; return }
+    const [x, y] = this.s2p(this.mp.x, this.mp.y), u = this.U, f = v => (v * u.k).toFixed(2);
+    el.textContent = `X ${f(x)}, Y ${f(y)}`
+  }
   size() { const s = this.q('.m-stage'); this.W = s.clientWidth; this.H = s.clientHeight }
   syncPins() {
     const p = this.q('.m-pins'); if (!p) return; p.innerHTML = ''; this.pins = {};
@@ -259,6 +276,7 @@ class Mapa {
     });
     const a = this.sel?.area, c = this.cat(this.sel?.category)?.color || '#1f6f8b';
     this.q('.m-area').innerHTML = a && a.length > 2 ? `<polygon points="${a.map(p => this.p2s(p[0], p[1]).join(',')).join(' ')}" fill="${c}" fill-opacity=".25" stroke="${c}" stroke-width="2" />` : '';
+    this.coords();
     const u = this.U, v = 120 * u.k / z, p = 10 ** Math.floor(Math.log10(v)), n = [5, 2, 1].map(m => m * p).find(m => m <= v) || p;
     const sc = this.q('.m-scale'); sc.firstChild.style.width = n * z / u.k + 'px'; sc.lastChild.textContent = `${+n.toPrecision(3)} ${u.l}`;
   }
