@@ -17,7 +17,7 @@ const iconDownload = '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg
 const iconSearch = '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M10.502 2.24976C5.9456 2.24976 2.25195 5.94341 2.25195 10.4998C2.25195 15.0561 5.9456 18.7498 10.502 18.7498C12.5098 18.7498 14.351 18.0317 15.7812 16.8397L20.9413 21.9998C21.2342 22.2927 21.7091 22.2927 22.002 21.9998C22.2948 21.7069 22.2948 21.232 22.002 20.9391L16.8419 15.779C18.0339 14.3488 18.752 12.5076 18.752 10.4998C18.752 5.94341 15.0583 2.24976 10.502 2.24976ZM3.75195 10.4998C3.75195 6.77183 6.77403 3.74976 10.502 3.74976C14.2299 3.74976 17.252 6.77183 17.252 10.4998C17.252 12.3639 16.4973 14.0504 15.2749 15.2727C14.0526 16.4951 12.3661 17.2498 10.502 17.2498C6.77403 17.2498 3.75195 14.2277 3.75195 10.4998Z" /></svg>';
 
 class Mapa {
-  static VERSION = '0.1.0';
+  static VERSION = '0.2.0';
   /* URL of the file that called new Mapa(): first stack frame outside mapa.js. Falls back to the page URL. */
   static callerBase() {
     const urls = (new Error().stack || '').match(/(?:https?|file):\/\/[^\s)]+?(?=:\d+:\d+)/g) || [];
@@ -30,10 +30,11 @@ class Mapa {
     if (!Mapa.U[this.o.unit]) this.o.unit = 'km';
     const base = Mapa.callerBase(), abs = p => new URL(p, base).href;
     if (this.o.data) this.o.data = abs(this.o.data);
+    if (this.o.vaultIndex) this.o.vaultIndex = abs(this.o.vaultIndex);
     this.o.maps = (this.o.maps || []).map(m => ({ name: m.name || 'Map', path: abs(m.path) }));
     this.hidden = new Set(); this.mi = 0;
     this.key = 'mapa:' + this.o.data;
-    this.mode = 'view'; this.sel = null; this.draft = null; this.placing = false; this.ptr = new Map(); this.pins = {}; this.moved = 0;
+    this.mode = 'view'; this.sel = null; this.draft = null; this.placing = false; this.ptr = new Map(); this.pins = {}; this.moved = 0; this.allAreas = false; this.verts = false; this.vbak = null; this.vdrag = null;
     this.d = { name: 'Untitled map', width: 100, height: 100, obsidian: '', categories: [], locations: [] };
     this.v = { x: 50, y: 50, z: 1, r: 0 };
     this.ui(); this.load();
@@ -48,19 +49,19 @@ class Mapa {
 
   ui() {
     const r = this.root; r.classList.add('mapa');
-    r.innerHTML = `<div class="m-stage"><img class="m-img" alt=""><svg class="m-area"></svg><div class="m-pins"></div></div>
+    r.innerHTML = `<div class="m-stage"><img class="m-img" alt=""><svg class="m-area"></svg><div class="m-pins"></div><div class="m-verts"></div></div>
   <div class="m-tl">
   <button data-a="mode" class="m-btn m-btn-mode" title="Toggle edit mode"><span class="m-btn-mode-view">${iconEye}</span><span class="m-btn-mode-edit">${iconPen}</span></button>
   <div class="m-logo"><h1 id="m-title" class="m-title">Mapa</h1><small class="m-version">Mapa v${Mapa.VERSION}</small></div>
   <button data-a="settings" class="m-btn m-btn-square" title="Settings">${iconGear} </button>
   </div>
   <div class="m-tr">
-  <button data-a="new" class="m-btn">New location</button>
+  <button data-a="new" class="m-btn m-new-loc">New location</button>
   <button data-a="filter" class="m-btn m-btn-square" title="Filter">${iconFilter}</button></div>
   <div class="m-filter" hidden>
   </div>
   <div class="m-br">
-  <button data-a="north" title="Reset rotation" aria-label="Reset rotation" class="m-btn m-btn-square">${iconCompass}</button>
+  <button data-a="north" hidden title="Reset rotation" aria-label="Reset rotation" class="m-btn m-btn-square">${iconCompass}</button>
   <button data-a="in" title="Zoom in" aria-label="Zoom in" class="m-btn m-btn-square">${iconPlus}</button>
   <button data-a="out" title="Zoom out" aria-label="Zoom out" class="m-btn m-btn-square">${iconMinus}</button>
   </div>
@@ -69,7 +70,8 @@ class Mapa {
   <div class="m-scale"><i></i><span></span></div>
   </div>
   <div class="m-coords" aria-live="off"></div>
-  <p class="m-new-pin-instr hidden">Click anywhere on the map to place the new marker.</p>
+  <p class="m-instr m-new-pin-instr hidden">Click anywhere on the map to place the new marker.</p>
+  <p class="m-instr m-instr-h m-vert-instr hidden"><span>Click anywhere on the map to add vertices. Drag the dots to move them; double-click a dot to remove it.</span><span class="m-instr-btnCont"><button data-a="vsave" class="m-btn pri">Save</button><button data-a="vcancel" class="m-btn">Cancel</button></span></p>
   <button class="m-btn m-tab" data-a="side" aria-label="Toggle sidebar">${iconChevron}</button>
   <div class="m-side">
   <section class="m-search">${iconSearch}<input class="m-input" placeholder="Search locations"><ul class="m-search-results"></ul></section>
@@ -79,13 +81,14 @@ class Mapa {
     r.addEventListener('click', e => {
       if (!e.target.closest('.m-filter,[data-a=filter]')) this.q('.m-filter').hidden = true;
       const n = e.target.closest('[data-note]');
-      if (n) { e.preventDefault(); const d = this.q('.m-doc'); d.innerHTML = '<p>Loading…</p>'; this.fetchDoc(`[[${n.dataset.note}]]`).then(h => d.innerHTML = h); return }
+      if (n) { e.preventDefault(); const d = this.q('.m-doc'); d.innerHTML = '<p>Loading…</p>'; this.fetchDoc(`[[${n.dataset.note}]]`, n.dataset.from || '').then(h => d.innerHTML = h); return }
       const li = e.target.closest('.m-search button');
       if (li) { this.select(li.dataset.id, true); this.q('.m-search ul').innerHTML = ''; this.q('.m-search input').value = ''; return }
       const b = e.target.closest('[data-a]'); if (b) this.act(b.dataset.a, b)
     });
     this.q('.m-filter').addEventListener('change', e => {
       const t = e.target, C = this.d.categories;
+      if (t.hasAttribute('data-areas')) { this.allAreas = t.checked; this.buildFilter(); this.render(); return }
       if (t.hasAttribute('data-all')) this.hidden = new Set(t.checked ? [] : C.map(c => c.id));
       else t.checked ? this.hidden.delete(t.dataset.cat) : this.hidden.add(t.dataset.cat);
       if (this.sel && !this.draft && this.hidden.has(this.sel.category)) { this.sel = null; this.renderDet() }
@@ -106,7 +109,7 @@ class Mapa {
       const t = e.target, d = this.d, k = this.U.k;
       if (t.dataset.s) {
         const s = t.dataset.s;
-        if (s === 'width') d.width = +t.value / k; else if (s === 'height') d.width = +t.value / k * this.iw / this.ih; else d[s] = t.value;
+        if (s === 'width') d.width = +t.value / k; else if (s === 'height') d.width = +t.value / k * this.iw / this.ih; else { d[s] = t.value; if (s === 'obsidian') this._vault = this._ix = null }
         this.openSettings()
       }
       else if (t.dataset.k) { const c = this.cat(t.closest('[data-c]').dataset.c); c[t.dataset.k] = t.value }
@@ -119,8 +122,11 @@ class Mapa {
   act(a, b) {
     const d = this.d;
     switch(a) {
-      case 'mode': this.mode = this.mode === 'edit' ? 'view' : 'edit'; this.placing = false; this.draft = null; if (this.sel && !d.locations.includes(this.sel)) this.sel = null; this.syncPins(); this.renderDet(); break;
-      case 'new': this.placing = !this.placing; this.q('.m-new-pin-instr').classList.toggle("hidden"); this.draft = null; this.sel = null; this.syncPins(); this.renderDet(); break;
+      case 'mode': this.vend(false); this.mode = this.mode === 'edit' ? 'view' : 'edit'; this.placing = false; this.draft = null; this.q('.m-new-loc').disabled = false; if (this.sel && !d.locations.includes(this.sel)) this.sel = null; this.syncPins(); this.renderDet(); break;
+      case 'new': this.vend(false); this.placing = !this.placing; this.q('.m-new-pin-instr').classList.toggle("hidden"); this.draft = null; this.sel = null; this.syncPins(); this.renderDet(); break;
+      case 'vert': if (!this.sel || this.verts) break; this.q('.m-new-loc').disabled = true; this.sel.area ||= []; this.vbak = this.sel.area.map(p => [...p]); this.verts = true; this.root.classList.remove('open'); this.render(); break;
+      case 'vsave': this.vend(true); this.q('.m-new-loc').disabled = false; break;
+      case 'vcancel': this.vend(false); this.q('.m-new-loc').disabled = false; this.root.classList.add('open'); break;
       case 'settings': this.openSettings(); break;
       case 'in': this.zoomBy(1.5); break;
       case 'out': this.zoomBy(1 / 1.5); break;
@@ -128,9 +134,9 @@ class Mapa {
       case 'filter': const f = this.q('.m-filter'); f.hidden = !f.hidden; if (!f.hidden) this.buildFilter(); break;
       case 'map': this.mi = +b.dataset.i; this.q('.m-img').src = this.o.maps[this.mi].path; this.mapBtns(); break;
       case 'side': this.root.classList.toggle('open'); break;
-      case 'save': const l = this.draft; l.name = l.name.trim() || 'Untitled'; d.locations.push(l); this.draft = null; this.sel = l; this.save(); this.syncPins(); this.renderDet(); break;
-      case 'cancelnew': this.q('.m-new-pin-instr').classList.remove("hidden"); this.draft = null; this.sel = null; this.placing = true; this.root.classList.remove('open'); this.syncPins(); this.renderDet(); break;
-      case 'del': if (confirm(`Delete "${this.sel.name}"?`)) { d.locations = d.locations.filter(l => l !== this.sel); this.sel = null; this.save(); this.syncPins(); this.renderDet(); } break;
+      case 'save': this.vend(true); const l = this.draft; l.name = l.name.trim() || 'Untitled'; d.locations.push(l); this.draft = null; this.sel = l; this.save(); this.syncPins(); this.renderDet(); break;
+      case 'cancelnew': this.vend(false); this.q('.m-new-pin-instr').classList.remove("hidden"); this.draft = null; this.sel = null; this.placing = true; this.root.classList.remove('open'); this.syncPins(); this.renderDet(); break;
+      case 'del': this.vend(false); if (confirm(`Delete "${this.sel.name}"?`)) { d.locations = d.locations.filter(l => l !== this.sel); this.sel = null; this.save(); this.syncPins(); this.renderDet(); } break;
       case 'addcat': d.categories.push({ id: uid(), name: 'New category', color: '#888888' }); this.save(); this.openSettings(); break;
       case 'delcat': if (d.categories.length < 2) return; const id = b.closest('[data-c]').dataset.c; d.categories = d.categories.filter(c => c.id !== id); d.locations.forEach(l => { if (l.category === id) l.category = d.categories[0].id }); this.save(); this.syncPins(); this.openSettings(); break;
       case 'export': const u = URL.createObjectURL(new Blob([JSON.stringify(d, null, 1)], { type: 'text/plain' })), x = document.createElement('a'); x.href = u; x.download = (d.name || 'map') + '.mapa.json'; x.click(); URL.revokeObjectURL(u); break;
@@ -144,7 +150,9 @@ class Mapa {
     const e = this.mode === 'edit', s = a => this.q(`[data-a=${a}]`);
     s('mode').hidden = !this.o.edit; e ? s('mode').classList.add('edit') : s('mode').classList.remove('edit');
     s('settings').hidden = !e; s('new').hidden = !e; s('new').innerHTML = this.placing ? 'Cancel' : iconPlus + 'New location';
-    this.q('.m-stage').classList.toggle('put', this.placing);
+    this.q('.m-stage').classList.toggle('put', this.placing || this.verts);
+    this.q('.m-vert-instr').classList.toggle('hidden', !this.verts);
+    const vb = this.q('[data-a=vert]'); if (vb) vb.disabled = this.verts;
   }
 
   async load() {
@@ -170,9 +178,9 @@ class Mapa {
   }
   buildFilter() {
     const f = this.q('.m-filter'), C = this.d.categories, n = C.filter(c => !this.hidden.has(c.id)).length;
-    f.innerHTML = `<label class="all"><input type="checkbox" data-all${n === C.length ? ' checked' : ''}> All categories</label>` + C.map(c => `<label><input type="checkbox" data-cat="${c.id}"${this.hidden.has(c.id) ? '' : ' checked'}><span class="chip" style="background:${esc(c.color)}"></span>${esc(c.name)}</label>`).join('');
+    f.innerHTML = `<label class="all"><input type="checkbox" data-all${n === C.length ? ' checked' : ''}> All categories</label>` + C.map(c => `<label><input type="checkbox" data-cat="${c.id}"${this.hidden.has(c.id) ? '' : ' checked'}><span class="chip" style="background:${esc(c.color)}"></span>${esc(c.name)}</label>`).join('') + `<label class="m-areas"><input type="checkbox" data-areas${this.allAreas ? ' checked' : ''}> Show all areas</label>`;
     f.querySelector('[data-all]').indeterminate = n > 0 && n < C.length;
-    this.q('[data-a=filter]').classList.toggle('pri', n < C.length);
+    this.q('[data-a=filter]').classList.toggle('pri', n < C.length || this.allAreas);
   }
   fit() {
     const s = this.q('.m-stage'), z = Math.min(s.clientWidth / this.d.width, s.clientHeight / this.hk) * .9;
@@ -205,6 +213,7 @@ class Mapa {
     this.pin(this.anc[0], ps[0].x, ps[0].y);
   }
   bind() {
+    this.bindVerts();
     const s = this.q('.m-stage');
     s.addEventListener('pointermove', e => { this.mp = this.pt(e); this.coords() });
     s.addEventListener('pointerleave', () => { this.mp = null; this.coords() });
@@ -226,6 +235,7 @@ class Mapa {
     }, { passive: false });
   }
   tap(e, p) {
+    if (this.verts && this.sel) { this.size(); const m = this.s2p(p.x, p.y).map(n => +n.toFixed(3)); (this.sel.area ||= []).push(m); this.syncArea(); this.render(); return }
     const pin = e.target.closest('.pin');
     if (pin && !this.placing) this.select(pin.dataset.id);
     else if (this.placing) {
@@ -238,6 +248,7 @@ class Mapa {
   }
   select(id, fly) {
     const l = this.d.locations.find(l => l.id === id); if (!l) return;
+    if (this.verts && this.sel !== l) this.vend(false);
     this.sel = l; this.root.classList.add('open');
     if (fly) { this.size(); this.v.x = l.x; this.v.y = l.y; this.v.z = this.clamp(Math.max(this.v.z, this.zfit * 4)) }
     this.renderDet(); this.render();
@@ -262,6 +273,7 @@ class Mapa {
   render() {
     if (!this.iw) return; this.size();
     const { z, r } = this.v, k = z * this.d.width / this.iw, [ox, oy] = this.p2s(0, 0);
+    this.q('[data-a=north]').hidden = Math.abs(((r % 360) + 540) % 360 - 180) < .05;
     this.q('.m-img').style.transform = `translate(${ox}px,${oy}px) rotate(${r}deg) scale(${k})`;
     const L = this.L, pts = L.map(l => this.p2s(l.x, l.y)), box = [], placed = [], showLbl = z > this.zfit * .6;
     L.forEach((l, i) => {
@@ -274,8 +286,23 @@ class Mapa {
       const hit = l !== this.sel && (!showLbl || [...box.filter(b => b[4] !== i), ...placed].some(b => ov(R, b)));
       e.classList.toggle('nolbl', hit); if (!hit) placed.push(R)
     });
-    const a = this.sel?.area, c = this.cat(this.sel?.category)?.color || '#1f6f8b';
-    this.q('.m-area').innerHTML = a && a.length > 2 ? `<polygon points="${a.map(p => this.p2s(p[0], p[1]).join(',')).join(' ')}" fill="${c}" fill-opacity=".25" stroke="${c}" stroke-width="2" />` : '';
+    const ed = this.mode === 'edit', vc = this.cat(this.sel?.category)?.color || '#1f6f8b';
+    const shape = (l, top) => {
+      const a = l.area || [], col = esc(this.cat(l.category)?.color || '#1f6f8b');
+      if (a.length < 2 || (a.length < 3 && !(top && ed))) return '';
+      const pts = a.map(p => this.p2s(p[0], p[1]).join(',')).join(' ');
+      return a.length > 2
+        ? `<polygon points="${pts}" fill="${col}" fill-opacity="${top ? .25 : .15}" stroke="${col}" stroke-width="${top ? 2 : 1.5}" />`
+        : `<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="6 4" />`
+    };
+    let g = '';
+    if (this.allAreas) L.forEach(l => { if (l !== this.sel && (l === this.draft || !this.hidden.has(l.category))) g += shape(l, false) });
+    if (this.sel) g += shape(this.sel, true);
+    this.q('.m-area').innerHTML = g;
+    const Vh = this.q('.m-verts'), vs = ed && this.sel ? this.sel.area || [] : [];
+    while (Vh.children.length < vs.length) Vh.append(tpl('<div class="vtx"></div>'));
+    while (Vh.children.length > vs.length) Vh.lastChild.remove();
+    [...Vh.children].forEach((e, i) => { const [x, y] = this.p2s(vs[i][0], vs[i][1]); e.dataset.i = i; e.style.transform = `translate(${x}px,${y}px)`; e.style.borderColor = vc });
     this.coords();
     const u = this.U, v = 120 * u.k / z, p = 10 ** Math.floor(Math.log10(v)), n = [5, 2, 1].map(m => m * p).find(m => m <= v) || p;
     const sc = this.q('.m-scale'); sc.firstChild.style.width = n * z / u.k + 'px'; sc.lastChild.textContent = `${+n.toPrecision(3)} ${u.l}`;
@@ -292,8 +319,8 @@ class Mapa {
    <label>Icon path<input type="text" class="m-input" data-f="icon" value="${esc(l.icon || '')}"></label>
    <label>Description<textarea class="m-input" data-f="desc" rows="3">${esc(l.desc || '')}</textarea></label>
    <label>Description file (txt, html, md or [[Note]])<input type="text" class="m-input" data-f="desc-path" value="${esc(l['desc-path'] || '')}"></label>
-   <label>Area (one "x, y" point per line)<textarea class="m-input" data-f="area" rows="3">${esc((l.area || []).map(p => p.map(cv).join(', ')).join('\n'))}</textarea></label>
-   <div class="row">${this.draft ? '<button data-a="save" class="m-btn pri">Save</button><button data-a="cancelnew" class="m-btn">Cancel</button>' : '<button data-a="del" class="m-btn bad">Delete</button>'}</div>`;
+   <div class="m-area-field"><label>Area (one "x, y" point per line)<textarea class="m-input" data-f="area" rows="3">${esc((l.area || []).map(p => p.map(cv).join(', ')).join('\n'))}</textarea></label><button type="button" data-a="vert" class="m-btn">${iconPlus} Add vertices</button></div>
+   <div class="row m-det-actions">${this.draft ? '<button data-a="save" class="m-btn pri">Save</button><button data-a="cancelnew" class="m-btn">Cancel</button>' : '<button data-a="del" class="m-btn bad">Delete location</button>'}</div>`;
   }
   async doc() {
     const el = this.q('.m-doc'), l = this.sel; if (!el || !l) return;
@@ -302,14 +329,67 @@ class Mapa {
     const t = this.tok = Symbol(), x = await this.fetchDoc(l['desc-path']);
     if (this.tok === t) el.innerHTML = h + (h ? '<hr>' : '') + x;
   }
-  async fetchDoc(p) {
-    const m = p.match(/^!?\[\[([^\]|#]+)/);
-    if (m) p = this.d.obsidian.replace(/\/$/, '') + '/' + m[1] + (/\.\w+$/.test(m[1]) ? '' : '.md');
+  /* Vault URL for a vault-relative path. */
+  vurl(path) { const ob = this.d.obsidian.replace(/\/$/, ''); return (ob ? ob + '/' : '') + path.split('/').map(encodeURIComponent).join('/') }
+  /* Index of the vault's files (vault-relative paths). Source: option `vaultIndex` (JSON array of paths) or, failing that, the server's directory listing. null when unavailable. */
+  vault() {
+    return this._vault ||= (async () => {
+      const ob = this.d.obsidian.replace(/\/$/, ''); let a = null;
+      try {
+        if (this.o.vaultIndex) { const r = await fetch(this.o.vaultIndex); if (r.ok) a = (await r.json()).map(String) }
+        else if (ob) a = await this.crawl(new URL(ob + '/', document.baseURI).href, '', 0)
+      } catch { }
+      return this._ix = a && a.length ? a : null
+    })()
+  }
+  async crawl(dir, pre, depth) {
     try {
-      const r = await fetch(p); if (!r.ok) throw 0; const t = await r.text(), x = p.split('.').pop().toLowerCase();
-      return x === 'md' ? this.md(t) : x === 'html' || x === 'htm' ? this.clean(t) : `<pre>${esc(t)}</pre>`
+      const r = await fetch(dir); if (!r.ok || !/html/i.test(r.headers.get('content-type') || '')) return [];
+      const D = new DOMParser().parseFromString(await r.text(), 'text/html'), out = [];
+      await Promise.all([...D.querySelectorAll('a[href]')].map(async a => {
+        let u; try { u = new URL(a.getAttribute('href'), dir) } catch { return }
+        u.search = ''; u.hash = '';
+        if (!u.href.startsWith(dir) || u.href === dir) return;
+        const rel = decodeURIComponent(u.href.slice(dir.length));
+        if (rel.startsWith('.') || rel.includes('..')) return;
+        if (rel.endsWith('/')) { if (depth < 10) out.push(...await this.crawl(u.href, pre + rel, depth + 1)) } else out.push(pre + rel)
+      }));
+      return out
+    } catch { return [] }
+  }
+  /* Obsidian-style wikilink resolution: `link` may be a bare name, a partial path or a vault path, matched case-insensitively anywhere in the vault. `from` = vault path of the note holding the link. */
+  find(link, from = '') {
+    const I = this._ix; if (!I) return null;
+    const dir = from.split('/').slice(0, -1); let t = link.trim().replace(/\\/g, '/');
+    const rel = /^\.\.?\//.test(t);
+    if (rel) { const q = [...dir]; t.split('/').forEach(x => { if (x === '..') q.pop(); else if (x && x !== '.') q.push(x) }); t = q.join('/') }
+    t = t.replace(/^\/+/, '').toLowerCase();
+    const M = I.filter(f => { const l = f.toLowerCase(); return l === t || l === t + '.md' || (!rel && (l.endsWith('/' + t) || l.endsWith('/' + t + '.md'))) });
+    const ex = f => { const l = f.toLowerCase(); return l === t || l === t + '.md' ? 0 : 1 },
+      near = f => { const d = f.toLowerCase().split('/').slice(0, -1); let n = 0; while (n < d.length && n < dir.length && d[n] === dir[n].toLowerCase()) n++; return n };
+    return M.sort((a, b) => ex(a) - ex(b) || near(b) - near(a) || a.split('/').length - b.split('/').length || a.localeCompare(b))[0] || null
+  }
+  /* Candidate vault paths for a wikilink, best first. Without an index we can only guess: the note's own folder, then the vault root. */
+  async cands(link, from) {
+    await this.vault();
+    if (this._ix) { const f = this.find(link, from); return f ? [f] : [] }
+    const nm = /\.\w+$/.test(link) ? link : link + '.md', dir = from.split('/').slice(0, -1).join('/');
+    return [...new Set([dir ? dir + '/' + nm : null, nm].filter(Boolean))]
+  }
+  async fetchDoc(p, from = '') {
+    await this.vault();
+    const m = p.match(/^!?\[\[([^\]|#^]+)/), ob = this.d.obsidian.replace(/\/$/, '');
+    let cs = [p];
+    if (m) cs = await this.cands(m[1].trim(), from);
+    else if (ob && p.startsWith(ob + '/')) from = p.slice(ob.length + 1);
+    for (const c of cs) {
+      try {
+        const r = await fetch(m ? this.vurl(c) : c); if (!r.ok) continue;
+        const t = await r.text(), x = c.split('.').pop().toLowerCase(), src = m ? c : from;
+        return x === 'md' ? this.md(t, src) : x === 'html' || x === 'htm' ? this.clean(t) : `<pre>${esc(t)}</pre>`
+      } catch { }
     }
-    catch { return `<p class="bad">Could not load ${esc(p)}</p>` }
+    return `<p class="bad">Could not load ${esc(m ? m[1].trim() : p)}</p>`
   }
   clean(t) {
     const D = new DOMParser().parseFromString(t, 'text/html');
@@ -317,11 +397,11 @@ class Mapa {
     D.querySelectorAll('*').forEach(n => [...n.attributes].forEach(a => { if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) n.removeAttribute(a.name) }));
     return D.body.innerHTML
   }
-  md(t) {
-    const ob = this.d.obsidian.replace(/\/$/, ''),
-      inl = s => esc(s)
-        .replace(/!\[\[([^\]|]+)(?:\|(\d+))?\]\]/g, (_, f, w) => `<img src="${ob}/${encodeURI(f)}"${w ? ` width="${w}"` : ''}>`)
-        .replace(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (_, f, a) => `<a href="#" data-note="${f}">${a || f}</a>`)
+  md(t, from = '') {
+    const un = x => x.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'),
+      inl = x => esc(x)
+        .replace(/!\[\[([^\]|]+)(?:\|(\d+))?\]\]/g, (_, f, w) => { f = un(f).trim(); return `<img src="${esc(this.vurl(this.find(f, from) || f))}"${w ? ` width="${w}"` : ''}>` })
+        .replace(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (_, f, a) => `<a href="#" data-note="${f}" data-from="${esc(from)}">${a || f}</a>`)
         .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img alt="$1" src="$2">')
         .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
         .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>').replace(/`(.+?)`/g, '<code>$1</code>');
@@ -335,6 +415,37 @@ class Mapa {
       else if (L.trim()) o += `<p>${inl(L)}</p>`
     });
     return o + (list ? '</ul>' : '');
+  }
+
+  /* ---- area vertices ---- */
+  syncArea() {
+    const t = this.q('[data-f=area]'); if (!t || !this.sel) return;
+    const k = this.U.k; t.value = (this.sel.area || []).map(p => p.map(n => +(n * k).toFixed(3)).join(', ')).join('\n')
+  }
+  /* Leave vertex-adding mode; ok=false restores the area as it was when the mode started. */
+  vend(ok) {
+    if (!this.verts) return;
+    if (!ok && this.sel) this.sel.area = this.vbak;
+    this.verts = false; this.vbak = null;
+    if (this.sel && !this.draft) this.save();
+    if (ok) this.root.classList.add('open');
+    this.syncArea(); this.updateUI(); this.render()
+  }
+  bindVerts() {
+    const V = this.q('.m-verts'), done = () => { if (this.vdrag == null) return; this.vdrag = null; if (!this.verts && this.sel && !this.draft) this.save() };
+    V.addEventListener('pointerdown', e => {
+      const d = e.target.closest('.vtx'); if (!d || e.button || !this.sel) return;
+      e.stopPropagation(); e.preventDefault(); d.setPointerCapture(e.pointerId); this.vdrag = +d.dataset.i; this.size()
+    });
+    V.addEventListener('pointermove', e => {
+      if (this.vdrag == null || !this.sel) return; const p = this.pt(e);
+      this.sel.area[this.vdrag] = this.s2p(p.x, p.y).map(n => +n.toFixed(3)); this.render(); this.syncArea()
+    });
+    V.addEventListener('pointerup', done); V.addEventListener('pointercancel', done);
+    V.addEventListener('dblclick', e => {
+      const d = e.target.closest('.vtx'); if (!d || !this.sel) return;
+      this.sel.area.splice(+d.dataset.i, 1); if (!this.verts && !this.draft) this.save(); this.syncArea(); this.render()
+    });
   }
 
   openSettings() {
