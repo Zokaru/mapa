@@ -56,7 +56,7 @@ class Mapa {
   <button data-a="settings" class="m-btn m-btn-square" title="Settings">${iconGear} </button>
   </div>
   <div class="m-tr">
-  <button data-a="new" class="m-btn m-new-loc">New location</button>
+  <button data-a="new" class="m-btn m-new-loc"></button>
   <button data-a="filter" class="m-btn m-btn-square" title="Filter">${iconFilter}</button></div>
   <div class="m-filter" hidden>
   </div>
@@ -75,6 +75,7 @@ class Mapa {
   <button class="m-btn m-tab" data-a="side" aria-label="Toggle sidebar">${iconChevron}</button>
   <div class="m-side">
   <section class="m-search">${iconSearch}<input class="m-input" placeholder="Search locations"><ul class="m-search-results"></ul></section>
+  <button data-a="sidem" class="m-btn m-btn-square m-side-close-m" aria-label="Close sidebar">${iconClose}</button>
   <section class="m-det"></section>
   </div>
   <div class="m-error" hidden></div><dialog id="mapa-dialog" class="m-dialog"></dialog>`;
@@ -122,7 +123,7 @@ class Mapa {
   act(a, b) {
     const d = this.d;
     switch(a) {
-      case 'mode': this.vend(false); this.mode = this.mode === 'edit' ? 'view' : 'edit'; this.placing = false; this.draft = null; this.q('.m-new-loc').disabled = false; if (this.sel && !d.locations.includes(this.sel)) this.sel = null; this.syncPins(); this.renderDet(); break;
+      case 'mode': this.vend(false); this.mode = this.mode === 'edit' ? 'view' : 'edit'; this.placing = false; this.q('.m-new-pin-instr').classList.add("hidden"); this.draft = null; this.q('.m-new-loc').disabled = false; if (this.sel && !d.locations.includes(this.sel)) this.sel = null; this.syncPins(); this.renderDet(); break;
       case 'new': this.vend(false); this.placing = !this.placing; this.q('.m-new-pin-instr').classList.toggle("hidden"); this.draft = null; this.sel = null; this.syncPins(); this.renderDet(); break;
       case 'vert': if (!this.sel || this.verts) break; this.q('.m-new-loc').disabled = true; this.sel.area ||= []; this.vbak = this.sel.area.map(p => [...p]); this.verts = true; this.root.classList.remove('open'); this.render(); break;
       case 'vsave': this.vend(true); this.q('.m-new-loc').disabled = false; break;
@@ -134,6 +135,7 @@ class Mapa {
       case 'filter': const f = this.q('.m-filter'); f.hidden = !f.hidden; if (!f.hidden) this.buildFilter(); break;
       case 'map': this.mi = +b.dataset.i; this.q('.m-img').src = this.o.maps[this.mi].path; this.mapBtns(); break;
       case 'side': this.root.classList.toggle('open'); break;
+      case 'sidem': this.root.classList.toggle('open'); break;
       case 'save': this.vend(true); const l = this.draft; l.name = l.name.trim() || 'Untitled'; d.locations.push(l); this.draft = null; this.sel = l; this.save(); this.syncPins(); this.renderDet(); break;
       case 'cancelnew': this.vend(false); this.q('.m-new-pin-instr').classList.remove("hidden"); this.draft = null; this.sel = null; this.placing = true; this.root.classList.remove('open'); this.syncPins(); this.renderDet(); break;
       case 'del': this.vend(false); if (confirm(`Delete "${this.sel.name}"?`)) { d.locations = d.locations.filter(l => l !== this.sel); this.sel = null; this.save(); this.syncPins(); this.renderDet(); } break;
@@ -149,7 +151,7 @@ class Mapa {
   updateUI() {
     const e = this.mode === 'edit', s = a => this.q(`[data-a=${a}]`);
     s('mode').hidden = !this.o.edit; e ? s('mode').classList.add('edit') : s('mode').classList.remove('edit');
-    s('settings').hidden = !e; s('new').hidden = !e; s('new').innerHTML = this.placing ? 'Cancel' : iconPlus + 'New location';
+    s('settings').hidden = !e; s('new').hidden = !e; s('new').innerHTML = this.placing ? iconClose + '<span>Cancel</span>' : iconPlus + '<span>New location</span>';
     this.q('.m-stage').classList.toggle('put', this.placing || this.verts);
     this.q('.m-vert-instr').classList.toggle('hidden', !this.verts);
     const vb = this.q('[data-a=vert]'); if (vb) vb.disabled = this.verts;

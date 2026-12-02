@@ -784,9 +784,55 @@ textarea.m-input {
 
 /* ////////// Mobile ////////// */
 
+@media (min-width: 992px) {
+    .m-side-close-m {
+        display: none;
+    }
+}
+
 @media (max-width: 991px) {
+    .m-logo {
+        display: none;
+    }
+
+    .m-new-loc {
+        justify-content: center;
+        flex-shrink: 0;
+        width: 2.25rem;
+        height: 2.25rem;
+        padding: 0;
+    }
+
+    .m-new-loc > span {
+        display: none;
+    }
+
+    .m-btn.m-new-loc svg {
+        width: 1.125rem;
+    }
+
+    .mapa.open .m-tab {
+        transform: translate(100vw);
+    }
+
+    .m-side {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .m-search {
+        padding-right: 3.75rem;
+    }
+
+    .m-side-close-m {
+        position: absolute;
+        top: .75rem;
+        right: .75rem;
+    }
+
     .m-instr, .m-instr-h {
-        max-width: calc(100vw - 2rem);
+        width: 100%;
+        max-width: calc(100vw - 1.5rem);
     }
 
     .m-instr-h {
@@ -797,6 +843,19 @@ textarea.m-input {
 
     .m-instr-btnCont {
         margin: .5rem 0 .25rem 0;
+    }
+
+    .m-coords {
+        display: none;
+    }
+
+    .m-dialog {
+        margin: 0;
+        width: 100%;
+        max-width: 100vw;
+        max-height: 100%;
+        border: 0;
+        border-radius: 0;
     }
 }
 
